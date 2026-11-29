@@ -155,7 +155,7 @@ describe("POST /api/chat", () => {
     expect(answer).not.toHaveBeenCalled();
   });
 
-  it.each(["Basic token", "Bearer", "Bearer ", "Bearer token extra"])(
+  it.each(["Basic token", "Bearer", "Bearer ", "Bearer\\ttoken", "Bearer token extra"])(
     "rejects malformed Authorization syntax: %j",
     async (authorization) => {
       const answer = vi.fn();
@@ -237,6 +237,37 @@ describe("POST /api/chat", () => {
     expect(serialized).not.toContain(token);
     expect(serialized).not.toContain(TEST_SECRET);
     expect(serialized).not.toContain("Authorization");
+  });
+
+  it.each(["bearer", "BEARER", "BeArEr"])(
+    "accepts the case-insensitive %s authentication scheme",
+    async (scheme) => {
+      const token = signToken(createClaimsForPersona("retail_banker"));
+      const answer = vi.fn().mockResolvedValue(result());
+      const response = await createChatPostHandler({ answer })(
+        requestWithAuthorization(
+          { query: "Employee question" },
+          `${scheme} ${token}`,
+        ),
+      );
+
+      expect(response.status).toBe(200);
+      expect(answer).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("accepts multiple spaces between the Bearer scheme and token", async () => {
+    const token = signToken(createClaimsForPersona("retail_banker"));
+    const answer = vi.fn().mockResolvedValue(result());
+    const response = await createChatPostHandler({ answer })(
+      requestWithAuthorization(
+        { query: "Employee question" },
+        `Bearer   ${token}`,
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(answer).toHaveBeenCalledOnce();
   });
 
   it("rejects malformed JSON and overlong or unexpected request fields", async () => {
