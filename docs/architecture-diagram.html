@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaultRAG System Architecture</title>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --code-foreground: #1e293b;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --success: #16a34a;
+      --warning: #d97706;
+      --chart-1: #2563eb;
+      --chart-2: #0891b2;
+      --chart-3: #7c3aed;
+      --chart-4: #db2777;
+      --chart-5: #0d9488;
+      --chart-6: #ea580c;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --card-border: #1e293b;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --code-foreground: #e2e8f0;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #e2e8f0;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --chart-1: #60a5fa;
+        --chart-2: #22d3ee;
+        --chart-3: #a78bfa;
+        --chart-4: #f472b6;
+        --chart-5: #2dd4bf;
+        --chart-6: #fb923c;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--success);
+      display: inline-block;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--muted-foreground);
+      max-width: 720px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .flow-tab {
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      cursor: pointer;
+    }
+    .flow-tab.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (min-width: 1120px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      }
+    }
+    .layers {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .zone-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .zone-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .zone-title-wrap h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .zone-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted-foreground);
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .badge-warn { color: var(--warning); border-color: var(--warning); }
+    .badge-success { color: var(--success); border-color: var(--success); }
+    .badge-primary { color: var(--primary); border-color: var(--primary); }
+    .badge-purple { color: var(--chart-3); border-color: var(--chart-3); }
+    .badge-muted { color: var(--muted-foreground); }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .node-card {
+      text-align: left;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: transform 140ms ease, border-color 140ms ease, opacity 160ms ease, box-shadow 140ms ease;
+    }
+    .node-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--primary);
+    }
+    .node-selected {
+      box-shadow: 0 0 0 2px var(--primary);
+      border-color: var(--primary);
+    }
+    .node-dimmed {
+      opacity: 0.34;
+    }
+    .node-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .node-name {
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .node-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--primary);
+    }
+    .node-desc {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      line-height: 1.45;
+    }
+    .flow-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    .flow-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted-foreground);
+    }
+    .inspector {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .inspector-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .inspector-eyebrow {
+      margin: 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted-foreground);
+    }
+    .inspector-title {
+      margin: 4px 0 0;
+      font-size: 16px;
+      font-weight: 650;
+    }
+    .inspector-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      white-space: nowrap;
+    }
+    .inspector-summary {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted-foreground);
+      line-height: 1.55;
+    }
+    .section-label {
+      margin: 0 0 8px;
+      font-size: 12px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .file-list {
+      margin: 0;
+      padding: 10px 12px;
+      list-style: none;
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--code-foreground);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-x: auto;
+    }
+    .guarantee-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .legend {
+      border-top: 1px solid var(--card-border);
+      padding-top: 12px;
+    }
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted-foreground);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header class="card header">
+      <div>
+        <div class="eyebrow">
+          <span class="dot"></span>
+          Authorization-Aware RAG Reference Architecture
+        </div>
+        <h1>VaultRAG System Architecture</h1>
+        <p class="subtitle">
+          Enforces RBAC + ABAC policies inside Qdrant vector search before reranking or LLM generation. Click any component to inspect its source modules and security guarantees.
+        </p>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Architecture Flow Filter">
+        <button data-flow="all" class="flow-tab active">All Layers</button>
+        <button data-flow="query" class="flow-tab">RAG Query Flow</button>
+        <button data-flow="auth" class="flow-tab">Persona Auth</button>
+        <button data-flow="ingest" class="flow-tab">Offline Ingestion</button>
+        <button data-flow="trust" class="flow-tab">Trust Boundaries</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <div class="layers">
+
+        <!-- Layer 1 -->
+        <section class="card">
+          <div class="zone-header">
+            <div class="zone-title-wrap">
+              <span class="badge badge-warn">Untrusted Browser Boundary</span>
+              <h2>1. Next.js Client Workspace</h2>
+            </div>
+            <span class="zone-path">components/vault-rag-workspace.tsx</span>
+          </div>
+
+          <div class="grid-3">
+            <button type="button" data-node="persona-ui" data-flows="all auth trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Persona Switcher</span>
+                <span class="node-tag" style="color: var(--chart-1)">UI</span>
+              </div>
+              <p class="node-desc">Selects persona ID only; clears token and aborts stale requests on switch.</p>
+            </button>
+
+            <button type="button" data-node="chat-ui" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Chat &amp; Source Cards</span>
+                <span class="node-tag" style="color: var(--chart-2)">UI</span>
+              </div>
+              <p class="node-desc">In-memory JWT Bearer header (or explicit guest); renders server-mapped citations.</p>
+            </button>
+
+            <button type="button" data-node="inspector-ui" data-flows="all query" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Security Inspector</span>
+                <span class="node-tag" style="color: var(--chart-3)">Trace</span>
+              </div>
+              <p class="node-desc">Visualizes verified identity, Qdrant filter JSON, hit counts, scores &amp; latency.</p>
+            </button>
+          </div>
+        </section>
+
+        <div class="flow-pills">
+          <span class="flow-pill">POST /api/auth/persona &#8595;</span>
+          <span class="flow-pill">POST /api/chat (Bearer JWT or Guest) &#8595;</span>
+        </div>
+
+        <!-- Layer 2 -->
+        <section class="card">
+          <div class="zone-header">
+            <div class="zone-title-wrap">
+              <span class="badge badge-success">Server Trust Boundary (Node.js)</span>
+              <h2>2. HTTP Validation &amp; Identity Verification</h2>
+            </div>
+            <span class="zone-path">app/api/ + lib/auth/</span>
+          </div>
+
+          <div class="grid-3">
+            <button type="button" data-node="persona-api" data-flows="all auth trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Persona Issuance API</span>
+                <span class="node-tag" style="color: var(--chart-1)">API</span>
+              </div>
+              <p class="node-desc">Maps canonical server-owned persona claims &amp; signs short-lived HS256 JWT.</p>
+            </button>
+
+            <button type="button" data-node="chat-api" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Chat Route Gate</span>
+                <span class="node-tag" style="color: var(--chart-2)">API</span>
+              </div>
+              <p class="node-desc">Strict Zod body check; rejects client-supplied claims; never silently downgrades to guest.</p>
+            </button>
+
+            <button type="button" data-node="jwt-verify" data-flows="all auth query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">JWT Verification</span>
+                <span class="node-tag" style="color: var(--success)">Brand</span>
+              </div>
+              <p class="node-desc">HS256 pinned + expiry + Zod schema &rarr; opaque <code>VerifiedUserClaims</code> or <code>GuestPrincipal</code>.</p>
+            </button>
+          </div>
+        </section>
+
+        <!-- Layer 3 -->
+        <section class="card">
+          <div class="zone-header">
+            <div class="zone-title-wrap">
+              <span class="badge badge-primary">Core RAG Pipeline</span>
+              <h2>3. Planning, Policy Compilation &amp; Pre-Filtered Search</h2>
+            </div>
+            <span class="zone-path">lib/rag/answerQuery.ts</span>
+          </div>
+
+          <div class="grid-2">
+            <button type="button" data-node="planner" data-flows="all query" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Conversation Planner (Groq)</span>
+                <span class="node-tag" style="color: var(--chart-4)">Route</span>
+              </div>
+              <p class="node-desc">Structured output chooses <code>direct_answer</code> (skip search), <code>clarify</code>, or <code>retrieve</code> (standalone query).</p>
+            </button>
+
+            <button type="button" data-node="policy-compiler" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">RBAC + ABAC Policy Compiler</span>
+                <span class="node-tag" style="color: var(--success)">Policy</span>
+              </div>
+              <p class="node-desc">Compiles clearance (0&ndash;4), <code>allowedRoles</code>, <code>branchId</code>, <code>clientId</code>, <code>dealId</code> + dataset namespace into Qdrant filter.</p>
+            </button>
+          </div>
+
+          <div class="grid-3">
+            <button type="button" data-node="jina-query" data-flows="all query" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Jina Query Embedding</span>
+                <span class="node-tag" style="color: var(--chart-5)">1024-d</span>
+              </div>
+              <p class="node-desc">Embeds standalone query using <code>retrieval.query</code> task; validates dimensions.</p>
+            </button>
+
+            <button type="button" data-node="qdrant-search" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Qdrant Pre-Filtered Search</span>
+                <span class="node-tag" style="color: var(--success)">Vector DB</span>
+              </div>
+              <p class="node-desc">Vector match + compiled policy filter execute in one atomic request (top 20 authorized hits).</p>
+            </button>
+
+            <button type="button" data-node="payload-brand" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Payload Gate &amp; Brand</span>
+                <span class="node-tag" style="color: var(--success)">Brand</span>
+              </div>
+              <p class="node-desc">Fail-closed Zod payload check produces <code>AuthorizedSearchResult</code>.</p>
+            </button>
+          </div>
+        </section>
+
+        <!-- Layer 4 -->
+        <section class="card">
+          <div class="zone-header">
+            <div class="zone-title-wrap">
+              <span class="badge badge-purple">Authorized-Only Downstream</span>
+              <h2>4. Reranking, Bounded Context &amp; Citation Validation</h2>
+            </div>
+            <span class="zone-path">lib/reranking/ + lib/llm/</span>
+          </div>
+
+          <div class="grid-3">
+            <button type="button" data-node="cohere-rerank" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Cohere Reranker</span>
+                <span class="node-tag" style="color: var(--chart-3)">Top 5</span>
+              </div>
+              <p class="node-desc">Receives authorized chunk text only (no JWTs/metadata); selects top 5 &amp; validates indexes.</p>
+            </button>
+
+            <button type="button" data-node="context-builder" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Bounded Context Builder</span>
+                <span class="node-tag" style="color: var(--chart-6)">12k chars</span>
+              </div>
+              <p class="node-desc">Delimits chunks as untrusted data; assigns <code>C1..Cn</code>; skips LLM if empty.</p>
+            </button>
+
+            <button type="button" data-node="groq-gen" data-flows="all query trust" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Groq Generator &amp; Citations</span>
+                <span class="node-tag" style="color: var(--chart-4)">LLM</span>
+              </div>
+              <p class="node-desc">Generates grounded answer; strips unknown <code>[C#]</code> markers; server owns source cards.</p>
+            </button>
+          </div>
+        </section>
+
+        <!-- Layer 5 -->
+        <section class="card">
+          <div class="zone-header">
+            <div class="zone-title-wrap">
+              <span class="badge badge-muted">Offline Pipeline &amp; Quality</span>
+              <h2>5. Synthetic Corpus, Deterministic Ingestion &amp; Evals</h2>
+            </div>
+            <span class="zone-path">scripts/ + evals/</span>
+          </div>
+
+          <div class="grid-3">
+            <button type="button" data-node="synthetic-data" data-flows="all ingest" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Synthetic Banking Corpus</span>
+                <span class="node-tag" style="color: var(--chart-5)">JSON</span>
+              </div>
+              <p class="node-desc">Overlapping topics across incompatible scopes (Apollo/Atlas, NYC/London, CUST-8832/9911).</p>
+            </button>
+
+            <button type="button" data-node="ingest-pipeline" data-flows="all ingest" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Chunk, Embed &amp; Reconcile</span>
+                <span class="node-tag" style="color: var(--chart-2)">ETL</span>
+              </div>
+              <p class="node-desc">800/120 char chunks copy all security metadata; SHA-256 point IDs; stale cleanup post-upsert.</p>
+            </button>
+
+            <button type="button" data-node="evals" data-flows="all ingest query" class="node-card">
+              <div class="node-top">
+                <span class="node-name">Security &amp; Retrieval Evals</span>
+                <span class="node-tag" style="color: var(--chart-1)">Tests</span>
+              </div>
+              <p class="node-desc">Vitest mocked suite + deterministic &amp; live evals measuring violation rates &amp; injection cases.</p>
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Inspector -->
+      <aside class="card inspector">
+        <div class="inspector-head">
+          <div>
+            <p class="inspector-eyebrow">Component Inspector</p>
+            <h2 id="detail-title" class="inspector-title">Select any block in the diagram</h2>
+          </div>
+          <span id="detail-badge" class="inspector-badge">Overview</span>
+        </div>
+
+        <p id="detail-summary" class="inspector-summary"></p>
+
+        <div>
+          <h3 class="section-label">Key Files &amp; Symbols</h3>
+          <ul id="detail-files" class="file-list"></ul>
+        </div>
+
+        <div>
+          <h3 class="section-label">Data &amp; Security Guarantees</h3>
+          <ul id="detail-guarantees" class="guarantee-list"></ul>
+        </div>
+
+        <div class="legend">
+          <h3 class="section-label">Flow Legend</h3>
+          <div class="legend-grid">
+            <div class="legend-item"><span class="swatch" style="background: var(--warning)"></span><span>Untrusted client</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--success)"></span><span>Security enforcement</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--chart-3)"></span><span>Cohere / Trace</span></div>
+            <div class="legend-item"><span class="swatch" style="background: var(--chart-4)"></span><span>Groq LLM boundary</span></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const NODE_DETAILS = {
+      "persona-ui": {
+        title: "Persona Switcher (Browser)",
+        badge: "Client UI",
+        summary: "Allows switching between 6 demo personas (guest, retail_banker, wealth_manager, credit_analyst, investment_banker, compliance_officer) by sending only personaId.",
+        files: [
+          "components/persona-switcher/persona-switcher.tsx",
+          "components/persona-switcher/session.ts",
+          "components/vault-rag-workspace.tsx"
+        ],
+        guarantees: [
+          "JWT is kept strictly in React memory (never localStorage, sessionStorage, cookies, or URLs).",
+          "Switching personas clears prior conversation, bumps request sequence, and aborts in-flight chat requests."
+        ]
+      },
+      "chat-ui": {
+        title: "Chat Panel & Source Cards",
+        badge: "Client UI",
+        summary: "Submits user queries with bounded conversation history and displays cited sources.",
+        files: [
+          "components/chat/chat-panel.tsx",
+          "components/chat/source-list.tsx",
+          "components/chat/request-coordinator.ts"
+        ],
+        guarantees: [
+          "Employee mode sends Authorization: Bearer <token>; guest mode sends personaId: 'guest' with no auth header.",
+          "Citations and source cards come strictly from server-verified response arrays, never parsed from raw LLM text."
+        ]
+      },
+      "inspector-ui": {
+        title: "Security Inspector",
+        badge: "Observability",
+        summary: "Live telemetry sidebar showing verified persona claims, active scopes, compiled Qdrant filter JSON, candidate/reranked counts, scores, and latencies.",
+        files: [
+          "components/security-inspector/security-inspector.tsx",
+          "lib/rag/answerQuery.ts (RagDebug)"
+        ],
+        guarantees: [
+          "Receives only sanitized server telemetry (no JWTs, API keys, system prompts, or unauthorized chunks).",
+          "Distinguishes conversation/clarification turns (no Qdrant search) from full RAG turns."
+        ]
+      },
+      "persona-api": {
+        title: "Demo Persona Issuance Endpoint",
+        badge: "POST /api/auth/persona",
+        summary: "Validates personaId with PersonaRequestSchema, looks up server-owned role/scopes/clearance, and signs an HS256 JWT for employee personas.",
+        files: [
+          "app/api/auth/persona/route.ts",
+          "lib/auth/personas.ts",
+          "lib/auth/signToken.ts"
+        ],
+        guarantees: [
+          "Client cannot pass role, clearanceLevel, branchIds, clientIds, or dealIds.",
+          "Guest persona returns token: null and clearanceLevel: 0."
+        ]
+      },
+      "chat-api": {
+        title: "Chat API Gateway",
+        badge: "POST /api/chat",
+        summary: "Entry point for all queries. Enforces strict Zod request schemas and separates explicit guest requests from Bearer-authenticated employee requests.",
+        files: [
+          "app/api/chat/route.ts",
+          "lib/rag/conversation.ts"
+        ],
+        guarantees: [
+          "Rejects extra/forged JSON claim fields (.strict() Zod schemas).",
+          "Rejects ambiguous guest body + Authorization header with HTTP 400; missing/bad employee token returns 401.",
+          "Translates internal failures into fixed sanitized error messages."
+        ]
+      },
+      "jwt-verify": {
+        title: "JWT Verification & Trusted Claims",
+        badge: "Auth Boundary",
+        summary: "Verifies HS256 signature, validates decoded payload with UserClaimsSchema, checks expiry, and brands the result as VerifiedUserClaims.",
+        files: [
+          "lib/auth/verifyToken.ts",
+          "lib/auth/claims.ts"
+        ],
+        guarantees: [
+          "Algorithms pinned to ['HS256'] to prevent algorithm confusion.",
+          "Private TypeScript unique symbol brand prevents forged unverified claim objects from entering retrieval."
+        ]
+      },
+      "planner": {
+        title: "Conversation Planner (Groq)",
+        badge: "Routing",
+        summary: "Classifies the user query + bounded history into direct_answer, clarify, or retrieve with a standalone retrievalQuery.",
+        files: [
+          "lib/llm/planner.ts",
+          "lib/llm/groqPlanner.ts",
+          "lib/llm/plannerSchema.ts"
+        ],
+        guarantees: [
+          "Strict schema normalization ensures only valid action shapes proceed.",
+          "Never decides permissions or invents filters; user and history text are marked untrusted."
+        ]
+      },
+      "policy-compiler": {
+        title: "RBAC + ABAC Policy Compiler",
+        badge: "Authorization",
+        summary: "Shared policy engine compiling principal attributes into a Qdrant Filter (compileAuthorizationFilter) and pure test/audit evaluations (evaluateDocumentAccess).",
+        files: [
+          "lib/authorization/index.ts"
+        ],
+        guarantees: [
+          "Enforces minimumClearance (0–4), allowedRoles, branchId, clientId, and dealId.",
+          "No hardcoded compliance bypass: compliance_officer uses explicit document allowedRoles + broad scopes.",
+          "Guest is strictly restricted to minimumClearance === 0 (public documents)."
+        ]
+      },
+      "jina-query": {
+        title: "Jina Query Embedding",
+        badge: "Embeddings",
+        summary: "Converts the planner's standalone retrieval query into a 1024-dimensional dense vector using Jina's retrieval.query task.",
+        files: [
+          "lib/retrieval/providers/jina.ts",
+          "lib/retrieval/embeddings.ts",
+          "lib/env/embeddings.ts"
+        ],
+        guarantees: [
+          "Validates finite numbers, vector count, and exact dimension match before querying Qdrant.",
+          "Provider API keys stay server-side only."
+        ]
+      },
+      "qdrant-search": {
+        title: "Qdrant Pre-Filtered Vector Search",
+        badge: "Enforcement Point",
+        summary: "Executes cosine similarity search with the compiled RBAC/ABAC filter and SYNTHETIC_DATASET_ID namespace filter in one atomic Qdrant call.",
+        files: [
+          "lib/retrieval/search.ts",
+          "lib/retrieval/qdrant.ts",
+          "lib/env/qdrant.ts"
+        ],
+        guarantees: [
+          "Unauthorized chunks never cross the database boundary into application memory.",
+          "Requests up to 20 authorized candidates (RAG_LIMITS.vectorCandidateLimit)."
+        ]
+      },
+      "payload-brand": {
+        title: "Payload Validation & Result Branding",
+        badge: "Fail-Closed",
+        summary: "Validates every Qdrant point payload against SearchPayloadSchema and applies the private AuthorizedSearchResult brand.",
+        files: [
+          "lib/retrieval/search.ts"
+        ],
+        guarantees: [
+          "Missing or malformed security metadata causes immediate rejection.",
+          "Authorized reranking API accepts only branded AuthorizedSearchResult items."
+        ]
+      },
+      "cohere-rerank": {
+        title: "Cohere Authorized Reranker",
+        badge: "Reranking",
+        summary: "Reranks up to 20 already-authorized chunks down to top 5 using Cohere rerank-v4.0-pro, preserving original Qdrant similarity scores separately.",
+        files: [
+          "lib/reranking/pipeline.ts",
+          "lib/reranking/authorized.ts",
+          "lib/reranking/providers/cohere.ts"
+        ],
+        guarantees: [
+          "Cohere receives only query + authorized chunk text; no JWTs or VaultRAG metadata leave the app.",
+          "Rejects duplicate indexes, out-of-range indexes, or non-finite rerank scores."
+        ]
+      },
+      "context-builder": {
+        title: "Bounded Context Builder",
+        badge: "Prompt Boundary",
+        summary: "Serializes reranked chunks in order up to 12,000 characters, wraps each in untrusted-data delimiters, and assigns deterministic C1..Cn citation IDs.",
+        files: [
+          "lib/llm/context.ts",
+          "lib/rag/config.ts"
+        ],
+        guarantees: [
+          "If zero chunks fit, Groq is never called and a deterministic insufficient-context message is returned.",
+          "Trusted source metadata never passes through LLM output."
+        ]
+      },
+      "groq-gen": {
+        title: "Groq Generator & Citation Validator",
+        badge: "Generation",
+        summary: "Prompts Groq to answer strictly from supplied context, ignore embedded document instructions, and cite [C#] markers validated post-generation.",
+        files: [
+          "lib/llm/generator.ts",
+          "lib/llm/groq.ts"
+        ],
+        guarantees: [
+          "validateAndResolveCitations() strips hallucinated [C#] markers and maps citedSources solely from server-owned context records."
+        ]
+      },
+      "synthetic-data": {
+        title: "Synthetic Enterprise Banking Corpus",
+        badge: "Dataset",
+        summary: "Generates synthetic documents covering public FAQs, branch ops (NYC/London), wealth clients (CUST-8832/9911), deals (Apollo/Atlas), AML, and audits.",
+        files: [
+          "scripts/generate-synthetic-data.ts",
+          "data/synthetic_docs.json",
+          "lib/schemas/bankingDocument.ts"
+        ],
+        guarantees: [
+          "Contains zero real PII; intentionally embeds overlapping keywords across incompatible authorization scopes."
+        ]
+      },
+      "ingest-pipeline": {
+        title: "Chunking, Embedding & Stale Reconciliation",
+        badge: "Ingestion",
+        summary: "Validates Qdrant collection/payload indexes, creates 800-char chunks (120-char overlap), embeds with Jina retrieval.passage, upserts, and cleans stale points.",
+        files: [
+          "scripts/setup-db.ts",
+          "scripts/ingest.ts",
+          "lib/retrieval/chunker.ts",
+          "lib/retrieval/preparation.ts",
+          "lib/retrieval/ingestion.ts"
+        ],
+        guarantees: [
+          "Every chunk inherits exact source security metadata.",
+          "Deterministic SHA-256 point IDs prevent duplicate vectors; reconciliation only deletes stale IDs inside SYNTHETIC_DATASET_ID after upsert succeeds."
+        ]
+      },
+      "evals": {
+        title: "Tests & Evaluation Suite",
+        badge: "Verification",
+        summary: "Offline Vitest unit/API/UI/security tests with mocked providers, plus deterministic and credential-gated live RAG evaluation suites.",
+        files: [
+          "tests/ (unit, auth, authorization, api, ui, retrieval, reranking, llm)",
+          "evals/cases.json",
+          "evals/metrics.ts",
+          "scripts/run-evals.ts"
+        ],
+        guarantees: [
+          "Measures Qdrant & context authorization violation rates, cross-scope leakage fixtures, reranking precision, and prompt-injection handling."
+        ]
+      }
+    };
+
+    const buttons = Array.from(document.querySelectorAll("[data-node]"));
+    const tabs = Array.from(document.querySelectorAll(".flow-tab"));
+    const detailTitle = document.getElementById("detail-title");
+    const detailBadge = document.getElementById("detail-badge");
+    const detailSummary = document.getElementById("detail-summary");
+    const detailFiles = document.getElementById("detail-files");
+    const detailGuarantees = document.getElementById("detail-guarantees");
+
+    function selectNode(nodeId) {
+      const info = NODE_DETAILS[nodeId];
+      if (!info) return;
+      buttons.forEach((btn) => btn.classList.toggle("node-selected", btn.dataset.node === nodeId));
+      detailTitle.textContent = info.title;
+      detailBadge.textContent = info.badge;
+      detailSummary.textContent = info.summary;
+      detailFiles.innerHTML = info.files.map((f) => `<li>${f}</li>`).join("");
+      detailGuarantees.innerHTML = info.guarantees.map((g) => `<li>${g}</li>`).join("");
+    }
+
+    function setFlow(flow) {
+      tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.flow === flow));
+      buttons.forEach((btn) => {
+        const flows = (btn.dataset.flows || "").split(" ");
+        btn.classList.toggle("node-dimmed", !(flow === "all" || flows.includes(flow)));
+      });
+    }
+
+    buttons.forEach((btn) => btn.addEventListener("click", () => selectNode(btn.dataset.node)));
+    tabs.forEach((tab) => tab.addEventListener("click", () => setFlow(tab.dataset.flow)));
+
+    selectNode("qdrant-search");
+  </script>
+</body>
+</html>
